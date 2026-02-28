@@ -1,0 +1,66 @@
+import { NextResponse } from "next/server";
+import Stripe from "stripe";
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs"; // wichtig für Stripe
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+
+export async function POST(req: Request) {
+  try {
+    if (!process.env.STRIPE_SECRET_KEY) {
+      return NextResponse.json({ error: "Missing STRIPE_SECRET_KEY" }, { status: 500 });
+    }
+
+    const body = await req.json();
+    const bookingId = body?.bookingId as string;
+
+    if (!bookingId) {
+      return NextResponse.json({ error: "bookingId required" }, { status: 400 });
+    }
+
+    const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!booking) {
+      return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+    }
+
+    // deposit in CHF cents
+    const amountCents = booking.depositAmountCHF * 100;
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["card"],
+      currency: "chf",
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "chf",
+            unit_amount: amountCents,
+            product_data: {
+              name: `Imboden Bike – Deposit (${booking.tourId}, ${booking.tier})`,
+              description: `Booking ${bookingId} • ${booking.people} people`,
+            },
+          },
+        },
+      ],
+      success_url: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3001"}/buchen/success?bookingId=${bookingId}`,
+      cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3001"}/buchen?cancelled=1`,
+      metadata: {
+        bookingId,
+      },
+    });
+
+    await prisma.booking.update({
+      where: { id: bookingId },
+      data: { stripeSessionId: session.id },
+    });
+
+    return NextResponse.json({ ok: true, url: session.url, sessionId: session.id });
+  } catch (err) {
+    return NextResponse.json(
+      { error: "Stripe checkout error", details: err instanceof Error ? err.message : String(err) },
+      { status: 500 }
+    );
+  }
+}

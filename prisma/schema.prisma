@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BookingType {
+  TOUR
+  RENTAL
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+enum BookingMode {
+  STANDARD
+  REQUEST
+}
+
+model Booking {
+  id                 String        @id @default(cuid())
+
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  bookingType        BookingType
+  bookingMode        BookingMode   @default(STANDARD)
+
+  bookingStatus      BookingStatus @default(PENDING)
+  paymentStatus      PaymentStatus @default(UNPAID)
+
+  tourId             String
+  tier               String
+  people             Int
+
+  date               DateTime
+
+  startAt            DateTime?
+  endAt              DateTime?
+
+  pricePerPersonCHF  Int
+  totalAmountCHF     Int
+  depositAmountCHF   Int
+  restOnSiteCHF      Int
+
+  customerName       String
+  customerEmail      String
+  customerPhone      String?
+
+  stripeSessionId    String?
+
+  acceptedTerms      Boolean       @default(false)
+  acceptedTermsAt    DateTime?
+
+  @@index([bookingType])
+  @@index([tourId])
+  @@index([date])
+  @@index([startAt, endAt])
+}
