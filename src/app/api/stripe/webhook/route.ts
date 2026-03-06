@@ -3,11 +3,12 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendBookingConfirmationEmail } from "@/lib/email";
+import { PaymentStatus, BookingStatus } from "@prisma/client";
 
 export const runtime = "nodejs";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", {
-  apiVersion: "2026-01-28.clover",
+  apiVersion: "2026-02-25.clover",
 });
 
 function jsonOk(extra?: Record<string, unknown>) {
@@ -62,13 +63,14 @@ export async function POST(req: Request) {
         if (!existing) return jsonOk({ ignored: "booking_not_found" });
 
         const alreadyConfirmed =
-          existing.paymentStatus === "DEPOSIT_PAID" && existing.bookingStatus === "CONFIRMED";
+  existing.paymentStatus === PaymentStatus.PAID &&
+  existing.bookingStatus === BookingStatus.CONFIRMED;
 
         const booking = await prisma.booking.update({
           where: { id: bookingId },
           data: {
-            paymentStatus: "DEPOSIT_PAID",
-            bookingStatus: "CONFIRMED",
+  paymentStatus: PaymentStatus.PAID,
+  bookingStatus: BookingStatus.CONFIRMED,
             stripeSessionId: session.id,
           },
           select: {
@@ -108,13 +110,13 @@ export async function POST(req: Request) {
         if (!bookingId) return jsonOk({ ignored: "missing_bookingId" });
 
         await prisma.booking.update({
-          where: { id: bookingId },
-          data: {
-            paymentStatus: "FAILED",
-            bookingStatus: "CANCELLED",
-            stripeSessionId: session.id,
-          },
-        });
+  where: { id: bookingId },
+  data: {
+    paymentStatus: PaymentStatus.UNPAID,
+    bookingStatus: BookingStatus.CANCELLED,
+    stripeSessionId: session.id,
+  },
+});
 
         return jsonOk({ handled: "checkout.session.expired", bookingId });
       }
@@ -128,9 +130,9 @@ export async function POST(req: Request) {
         if (!bookingId) return jsonOk({ ignored: "missing_bookingId" });
 
         await prisma.booking.update({
-          where: { id: bookingId },
-          data: { paymentStatus: "FAILED" },
-        });
+  where: { id: bookingId },
+  data: { paymentStatus: PaymentStatus.UNPAID },
+});
 
         return jsonOk({ handled: "payment_intent.payment_failed", bookingId });
       }
