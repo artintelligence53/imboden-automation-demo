@@ -111,24 +111,26 @@ export async function POST(req: Request) {
     const totals = tourTotals(tourId, tier, people);
 
     // Create booking
-    const booking = await prisma.booking.create({
-      data: {
-        tourId,
-        tier,
-        people: totals.people,
-        date,
+const booking = await prisma.booking.create({
+  data: {
+    bookingType: "TOUR",   // <-- diese Zeile hinzufügen
 
-        pricePerPersonCHF: Math.round(totals.per),
-        totalAmountCHF: Math.round(totals.total),
-        depositAmountCHF: Math.round(totals.deposit),
-        restOnSiteCHF: Math.round(totals.restOnSite),
+    tourId,
+    tier,
+    people: totals.people,
+    date,
 
-        customerName: name,
-        customerEmail: email,
-        customerPhone: phone,
-        acceptedTerms: true,
-        acceptedTermsAt: new Date(),
-      },
+    pricePerPersonCHF: Math.round(totals.per),
+    totalAmountCHF: Math.round(totals.total),
+    depositAmountCHF: Math.round(totals.deposit),
+    restOnSiteCHF: Math.round(totals.restOnSite),
+
+    customerName: name,
+    customerEmail: email,
+    customerPhone: phone,
+    acceptedTerms: true,
+    acceptedTermsAt: new Date(),
+  },
       select: {
         id: true,
         bookingStatus: true,

@@ -430,7 +430,7 @@ export async function POST(req: Request) {
     }
 
     // 5) Create bookings (transaction)
-    const bookingIds = await prisma.$transaction(async (tx) => {
+    const bookingIds = await prisma.$transaction(async (tx: any) => {
       const ids: string[] = [];
 
       for (const it of merged) {
