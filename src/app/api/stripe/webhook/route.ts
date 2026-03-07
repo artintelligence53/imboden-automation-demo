@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendBookingConfirmationEmail } from "@/lib/email";
-import { PaymentStatus, BookingStatus } from "@prisma/client";
+
 
 export const runtime = "nodejs";
 
@@ -63,25 +63,23 @@ export async function POST(req: Request) {
         if (!existing) return jsonOk({ ignored: "booking_not_found" });
 
         const alreadyConfirmed =
-  existing.paymentStatus === PaymentStatus.PAID &&
-  existing.bookingStatus === BookingStatus.CONFIRMED;
+  existing.paymentStatus === "PAID" &&
+  existing.bookingStatus === "CONFIRMED";
 
-        const booking = await prisma.booking.update({
-          where: { id: bookingId },
-          data: {
-  paymentStatus: PaymentStatus.PAID,
-  bookingStatus: BookingStatus.CONFIRMED,
-            stripeSessionId: session.id,
-          },
-          select: {
-            id: true,
-            customerName: true,
-            customerEmail: true,
-            totalAmountCHF: true,
-            paymentStatus: true,
-            bookingStatus: true,
-          },
-        });
+     const booking = await prisma.booking.update({
+   where: { id: bookingId },
+  data: {
+    stripeSessionId: session.id,
+  },
+  select: {
+    id: true,
+    customerName: true,
+    customerEmail: true,
+    totalAmountCHF: true,
+    paymentStatus: true,
+    bookingStatus: true,
+  },
+    });
 
         // Send confirmation email only once
         if (!alreadyConfirmed) {
@@ -112,8 +110,8 @@ export async function POST(req: Request) {
         await prisma.booking.update({
   where: { id: bookingId },
   data: {
-    paymentStatus: PaymentStatus.UNPAID,
-    bookingStatus: BookingStatus.CANCELLED,
+    paymentStatus: "UNPAID",
+    bookingStatus: "CANCELLED",
     stripeSessionId: session.id,
   },
 });
@@ -131,7 +129,7 @@ export async function POST(req: Request) {
 
         await prisma.booking.update({
   where: { id: bookingId },
-  data: { paymentStatus: PaymentStatus.UNPAID },
+  data: { paymentStatus: "UNPAID" },
 });
 
         return jsonOk({ handled: "payment_intent.payment_failed", bookingId });
