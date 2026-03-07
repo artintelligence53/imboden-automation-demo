@@ -1,11 +1,7 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 
 export async function GET() {
-  const count = await prisma.booking.count();
-
   return NextResponse.json({
-    message: "DB connected",
-    bookings: count,
+    status: "ok",
   });
 }
