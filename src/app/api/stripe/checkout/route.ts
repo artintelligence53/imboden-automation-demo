@@ -2,16 +2,28 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 
-export const runtime = "nodejs"; // wichtig für Stripe
+export const runtime = "nodejs";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+let stripeClient: Stripe | null = null;
+
+function getStripe() {
+  if (!stripeClient) {
+    const key = process.env.STRIPE_SECRET_KEY;
+
+    if (!key) {
+      throw new Error("Missing STRIPE_SECRET_KEY");
+    }
+
+    stripeClient = new Stripe(key, {
+      apiVersion: "2026-02-25.clover",
+    });
+  }
+
+  return stripeClient;
+}
 
 export async function POST(req: Request) {
   try {
-    if (!process.env.STRIPE_SECRET_KEY) {
-      return NextResponse.json({ error: "Missing STRIPE_SECRET_KEY" }, { status: 500 });
-    }
-
     const body = await req.json();
     const bookingId = body?.bookingId as string;
 
@@ -19,15 +31,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "bookingId required" }, { status: 400 });
     }
 
-    const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+    });
+
     if (!booking) {
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     }
 
-    // deposit in CHF cents
     const amountCents = booking.depositAmountCHF * 100;
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await getStripe().checkout.sessions.create({
       mode: "payment",
       payment_method_types: ["card"],
       currency: "chf",
@@ -56,10 +70,17 @@ export async function POST(req: Request) {
       data: { stripeSessionId: session.id },
     });
 
-    return NextResponse.json({ ok: true, url: session.url, sessionId: session.id });
+    return NextResponse.json({
+      ok: true,
+      url: session.url,
+      sessionId: session.id,
+    });
   } catch (err) {
     return NextResponse.json(
-      { error: "Stripe checkout error", details: err instanceof Error ? err.message : String(err) },
+      {
+        error: "Stripe checkout error",
+        details: err instanceof Error ? err.message : String(err),
+      },
       { status: 500 }
     );
   }
